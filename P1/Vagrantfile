@@ -1,0 +1,35 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+$script = <<-SCRIPT
+  echo "Updating repositories..."
+  sudo apt-get update -y
+  echo "Installing Ubuntu Desktop..."
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ubuntu-desktop
+  echo "Installing VirtualBox Guest Additions for display/clipboard syncing..."
+  sudo apt-get install -y virtualbox-guest-additions-iso
+
+  echo "Setting screen resolution to 1440x900..."
+  sudo -u vagrant DISPLAY=:0 xrandr --newmode "1440x900_60" 106.50 1440 1528 1672 1904 900 903 909 934 -hsync +vsync 2>/dev/null || true
+  sudo -u vagrant DISPLAY=:0 xrandr --addmode VGA-1 "1440x900_60" 2>/dev/null || true
+  sudo -u vagrant DISPLAY=:0 xrandr --output VGA-1 --mode "1440x900_60" 2>/dev/null || true
+
+  echo "Installation complete! Rebooting..."
+  sudo reboot
+SCRIPT
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "generic/ubuntu2204"
+  config.vm.hostname = "ubuntu2204-desktop"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = "4096"
+    vb.cpus = 2
+    vb.gui = true
+    vb.name = "Ubuntu_22.04_Desktop"
+    vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga"]
+    vb.customize ["setextradata", :id, "CustomVideoMode1", "1440x900x32"]
+  end
+
+  config.vm.provision "shell", inline: $script
+end
