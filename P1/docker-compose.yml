@@ -1,0 +1,16 @@
+services:
+
+  host_rcabezas:
+    build:
+      context: ./host_rcabezas
+    container_name: host_rcabezas
+    tty: true
+    stdin_open: true
+
+  router_rcabezas:
+    build:
+      context: ./router_rcabezas
+    container_name: router_rcabezas
+    privileged: true
+    tty: true
+    stdin_open: true
