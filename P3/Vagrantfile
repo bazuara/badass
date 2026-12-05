@@ -1,0 +1,59 @@
+# -*- mode: ruby -*-
+# vi: set ft=ruby :
+
+# Runs first: stop the box's automatic updates so they don't hold the apt lock
+$prepare = <<-SCRIPT
+  # generic/* boxes hardcode public DNS servers, often blocked on campus networks.
+  # Drop them so the guest uses the VirtualBox NAT resolver (the host's DNS).
+  echo "Using the host DNS through VirtualBox NAT..."
+  sudo sed -i -E 's/^(DNS|FallbackDNS|DNSSEC)=/#&/' /etc/systemd/resolved.conf
+  sudo systemctl restart systemd-resolved
+  sleep 2
+  if ! getent hosts archive.ubuntu.com >/dev/null; then
+    echo "ERROR: DNS still not working inside the VM"
+    resolvectl status
+    exit 1
+  fi
+
+  echo "Disabling automatic apt updates..."
+  sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || true
+  sudo systemctl stop apt-daily.service apt-daily-upgrade.service || true
+  sudo apt-get -o DPkg::Lock::Timeout=600 remove -y unattended-upgrades
+SCRIPT
+
+# Runs after Docker/GNS3, whose script already did apt-get update
+$desktop = <<-SCRIPT
+  echo "Installing minimal Ubuntu Desktop..."
+  sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends \
+    ubuntu-desktop-minimal virtualbox-guest-x11 gnome-terminal telnet
+SCRIPT
+
+$reboot = <<-SCRIPT
+  echo "Installation complete! Rebooting..."
+  sudo reboot
+SCRIPT
+
+ENV['VAGRANT_DEFAULT_PROVIDER'] = 'virtualbox'
+
+Vagrant.configure("2") do |config|
+  config.vm.box = "generic/ubuntu2204"
+  config.vm.hostname = "ubuntu2204-desktop-p3"
+
+  # ── Shared folders ────────────────────────────────────────
+  # Syntax: config.vm.synced_folder "HOST_PATH", "GUEST_PATH"
+  config.vm.synced_folder ".", "/home/vagrant/Documents/P3"
+
+  config.vm.provider "virtualbox" do |vb|
+    vb.memory = "8192"
+    vb.cpus = 4
+    vb.gui = true
+    vb.name = "Ubuntu_22.04_Desktop_P3"
+    vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga"]
+    vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
+  end
+
+  config.vm.provision "shell", inline: $prepare
+  config.vm.provision "shell", path: "01_install_docker_and_GNS3.sh"
+  config.vm.provision "shell", inline: $desktop
+  config.vm.provision "shell", inline: $reboot
+end
