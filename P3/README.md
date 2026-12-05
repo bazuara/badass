@@ -74,11 +74,11 @@ a shell on the GNS3 console. Each node file writes `/etc/frr/frr.conf`, loads it
 make p3                      # on the host: VM up (first time 15-30 min)
 # inside the VM, with the GNS3 GUI open:
 cd ~/Documents/P3
-./deploy.py                  # build images, create project P3, start all nodes
+./deploy.py                  # build images, create project P3, start the routers
 ./deploy.py --force          # recreate from scratch if P3 already exists
 ```
 
-Then in GNS3: File > Open project > P3. All nodes are started and the routers configure themselves.
+Then in GNS3: File > Open project > P3. Routers are started and configure themselves; hosts stay stopped.
 
 Consoles: the GNS3 console of any node gives a shell (`vtysh` for FRR on routers).
 From a terminal in the VM: `docker exec -it $(docker ps -qf name=_bazuara-2) vtysh`.
@@ -104,7 +104,8 @@ _bazuara-2# show bgp summary             RR 1.1.1.1 Established, L2VPN EVPN sect
 _bazuara-2# show evpn vni                VNI 10, 2 remote VTEPs
 ```
 
-**3. Only type 3, hosts with no traffic yet**: stop the three hosts, then
+**3. Only type 3**: hosts are stopped after `deploy.py`. If they were running, stop them and
+flush the learned MACs on each VTEP (`ip link set eth1 down; ip link set eth1 up`), or wait ~5 min of aging. Then
 ```
 _bazuara-2# show bgp l2vpn evpn          only [3]:[0]:[32]:[1.1.1.x], one per VTEP
 ```
@@ -120,7 +121,7 @@ _bazuara-3# show evpn mac vni 10         that MAC, remote, behind 1.1.1.2
 ```
 host_bazuara-1# ping -c3 20.1.1.2
 host_bazuara-1# ping -c3 20.1.1.3
-_bazuara-2# show bgp l2vpn evpn          type 2 routes now carry MAC + IP
+_bazuara-2# show bgp l2vpn evpn          one type 2 per host MAC, plus the three type 3
 ```
 
 **6. Capture**: in GNS3 right click the `_bazuara-1` to `_bazuara-2` link > Start capture,

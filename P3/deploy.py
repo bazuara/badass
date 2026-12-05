@@ -3,7 +3,7 @@
 
 Run inside the VM, with the GNS3 GUI open (it starts the local server):
 
-    ./deploy.py            build images, create project P3, add nodes + links, start all
+    ./deploy.py            build images, create project P3, add nodes + links, start routers
     ./deploy.py --force    same, deleting an existing P3 project first
     ./deploy.py build      only build the Docker images
     ./deploy.py export     stop the nodes and export P3.gns3project next to this script
@@ -147,10 +147,14 @@ def create(force):
         ]})
         print(f"  link {a} eth{pa} <-> {b} eth{pb}")
 
-    print("==> Starting all nodes")
-    api("POST", f"/projects/{pid}/nodes/start")
+    # Hosts stay stopped: the evaluation starts with "only type 3 routes"
+    print("==> Starting routers (hosts stay stopped)")
+    for name, image, *_ in NODES:
+        if image == ROUTER:
+            api("POST", f"/projects/{pid}/nodes/{ids[name]}/start")
+            print(f"  started {name}")
     print(f"==> Done. In the GUI: File > Open project > {PROJECT}")
-    print("    Routers configure themselves (OSPF ~40 s, then BGP). Hosts boot without IP.")
+    print("    Routers configure themselves (OSPF ~40 s, then BGP). Start hosts from the GUI.")
 
 
 def export():
