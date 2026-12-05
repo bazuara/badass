@@ -147,7 +147,7 @@ def create(force):
         ]})
         print(f"  link {a} eth{pa} <-> {b} eth{pb}")
 
-    # Hosts stay stopped: the evaluation starts with "only type 3 routes"
+    # Hosts stay stopped: the subject verification starts with "only type 3 routes"
     print("==> Starting routers (hosts stay stopped)")
     for name, image, *_ in NODES:
         if image == ROUTER:

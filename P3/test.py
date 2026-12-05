@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""P3 guided test, following the evaluation sheet.
+"""P3 guided tests, created according to the subject.
 
 Run inside the VM after ./deploy.py (routers running, hosts stopped):
 

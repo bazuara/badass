@@ -59,7 +59,7 @@ AS 1 (iBGP only), OSPF area 0, VNI 10, VXLAN UDP port 4789.
 | `router_bazuara/`        | Router image: FRR 8.4.1 (zebra, bgpd, ospfd, isisd) + entrypoint.          |
 | `host_bazuara/`          | Host image: Alpine + BusyBox + iproute2/tcpdump. Interfaces up, no IP.     |
 | `deploy.py`              | Builds the images and creates/starts the topology through the GNS3 API.   |
-| `test.py`                | Guided test of the evaluation steps: tells you which nodes to start, checks each phase. |
+| `test.py`                | Guided tests, created according to the subject: tells you which nodes to start, checks each phase. |
 | `P3.gns3project`         | Portable GNS3 export.                                                       |
 | `Vagrantfile`, `01_install_docker_and_GNS3.sh` | The VM (Ubuntu 22.04 + Docker + GNS3).                 |
 
