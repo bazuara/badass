@@ -1,0 +1,13 @@
+# Only used to build the images: docker compose build
+# The containers are run by GNS3, not by compose.
+services:
+  router_bazuara:
+    build:
+      context: .
+      dockerfile: router_bazuara/Dockerfile
+    image: router_bazuara:latest
+
+  host_bazuara:
+    build:
+      context: host_bazuara
+    image: host_bazuara:latest

@@ -1,0 +1,9 @@
+# =============================================================================
+# host_bazuara-2: tenant host behind _bazuara-3 (eth0 <-> _bazuara-3 eth1)
+#
+# MANUAL, on purpose: the host boots with eth0 up and NO IP, so we can show
+# the EVPN steps in order (only type 3, then type 2 with MAC only).
+# Paste in the host console only for the end-to-end ping step:
+# =============================================================================
+
+ip addr add 20.1.1.2/24 dev eth0

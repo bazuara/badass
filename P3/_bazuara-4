@@ -1,0 +1,51 @@
+#!/bin/sh
+# =============================================================================
+# _bazuara-4: VTEP (leaf), iBGP EVPN client of the RR, VXLAN VNI 10
+#   eth0  10.1.1.10/30  -> _bazuara-1 eth2 (10.1.1.9)
+#   eth1  no IP          -> host_bazuara-3 (bridged into VNI 10)
+#   lo    1.1.1.4/32    (router-id, iBGP source, VXLAN tunnel source)
+#   AS 1, OSPF area 0
+#
+# Applied AUTOMATICALLY when the node boots (router_bazuara/entrypoint.sh).
+# Nothing to do by hand. To re-apply from the node shell: sh /p3/_bazuara-4
+# =============================================================================
+
+# ---- FRR: addresses, OSPF underlay, iBGP EVPN towards the RR ----
+cat > /etc/frr/frr.conf <<'FRR'
+hostname _bazuara-4
+!
+interface lo
+ ip address 1.1.1.4/32
+!
+interface eth0
+ ip address 10.1.1.10/30
+!
+router ospf
+ ospf router-id 1.1.1.4
+ network 1.1.1.4/32 area 0
+ network 10.1.1.8/30 area 0
+!
+router bgp 1
+ bgp router-id 1.1.1.4
+ no bgp default ipv4-unicast
+ neighbor 1.1.1.1 remote-as 1
+ neighbor 1.1.1.1 update-source lo
+ !
+ address-family l2vpn evpn
+  neighbor 1.1.1.1 activate
+  advertise-all-vni
+ exit-address-family
+!
+FRR
+
+vtysh -f /etc/frr/frr.conf
+
+# ---- Kernel data plane: br0 joins the host port (eth1) and the VXLAN tunnel ----
+# nolearning: remote MACs come from BGP EVPN (type 2), not from flooding
+ip link add br0 type bridge
+ip link set br0 up
+ip link add vxlan10 type vxlan id 10 local 1.1.1.4 dstport 4789 nolearning
+ip link set vxlan10 master br0
+ip link set eth1 master br0
+ip link set vxlan10 up
+ip link set eth1 up
