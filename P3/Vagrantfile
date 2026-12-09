@@ -15,6 +15,11 @@ $prepare = <<-SCRIPT
     exit 1
   fi
 
+  # The box points to us.archive.ubuntu.com; a Spanish mirror is much faster from Madrid
+  echo "Using the es.archive.ubuntu.com mirror..."
+  sudo sed -i -E 's#https?://([a-z]{2}\\.)?archive\\.ubuntu\\.com#http://es.archive.ubuntu.com#g' \\
+    /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
+
   echo "Disabling automatic apt updates..."
   sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || true
   sudo systemctl stop apt-daily.service apt-daily-upgrade.service || true
