@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ============================================================
 # 01_install_docker_and_GNS3.sh
-# Provision script for a Vagrant VM (Ubuntu 22.04 Jammy).
+# Provision script for a Vagrant VM (Ubuntu 24.04 Noble).
 # - Installs Docker CE
 # - Adds the vagrant user to the docker group
 # - Installs GNS3 (server + GUI)
@@ -105,6 +105,12 @@ for GRP in gns3 ubridge wireshark kvm; do
     warn "  → group '$GRP' not found, skipping."
   fi
 done
+
+# ── 12b. Let non-root users capture with Wireshark (GNS3 link captures) ──
+info "Allowing packet capture for '$REAL_USER'…"
+echo "wireshark-common wireshark-common/install-setuid boolean true" | debconf-set-selections
+DEBIAN_FRONTEND=noninteractive dpkg-reconfigure -f noninteractive wireshark-common
+usermod -aG wireshark "$REAL_USER"
 
 # ── 13. Verify GNS3 server ───────────────────────────────────
 GNS3_VERSION=$(gns3server --version 2>/dev/null || true)
