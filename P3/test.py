@@ -129,18 +129,27 @@ def p2_underlay():
     ok, out = wait_for(rr_full, timeout=60)
     check(f"{RR}: 3 OSPF neighbors in Full", ok, out)
 
+    # Full adjacencies come before the SPF result is installed: retry routes and pings too
     for node, lo in VTEPS.items():
-        routes = vtysh(node, "show ip route ospf")
-        missing = [ip for ip in LOOPBACKS if ip != lo and not re.search(rf"O>\* {re.escape(ip)}/32", routes)]
-        check(f"{node}: OSPF routes to the other loopbacks", not missing,
-              f"missing: {missing}\n{routes}")
+        def routes_ok(n=node, own=lo):
+            routes = vtysh(n, "show ip route ospf")
+            missing = [ip for ip in LOOPBACKS if ip != own and not re.search(rf"O>\* {re.escape(ip)}/32", routes)]
+            return not missing, f"missing: {missing}\n{routes}"
+
+        ok, out = wait_for(routes_ok, timeout=60)
+        check(f"{node}: OSPF routes to the other loopbacks", ok, out)
 
     for node, lo in VTEPS.items():
         for dst in LOOPBACKS:
             if dst == lo:
                 continue
-            out = sh(node, "ping", "-c", "2", "-W", "2", "-I", lo, dst)
-            check(f"{node}: ping {lo} -> {dst}", " 0% packet loss" in out, out)
+
+            def ping_ok(n=node, src=lo, d=dst):
+                out = sh(n, "ping", "-c", "2", "-W", "2", "-I", src, d)
+                return " 0% packet loss" in out, out
+
+            ok, out = wait_for(ping_ok, timeout=30)
+            check(f"{node}: ping {lo} -> {dst}", ok, out)
 
 
 def p3_bgp():
