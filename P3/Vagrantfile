@@ -20,6 +20,12 @@ $prepare = <<-SCRIPT
   sudo sed -i -E 's#https?://([a-z]{2}\\.)?archive\\.ubuntu\\.com#http://es.archive.ubuntu.com#g' \\
     /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
 
+  # needrestart restarts systemd-networkd after installs, which drops Vagrant's SSH
+  # session and aborts the provisioning: only list services, the final reboot restarts them
+  echo "Setting needrestart to list-only..."
+  sudo mkdir -p /etc/needrestart/conf.d
+  echo "\\$nrconf{restart} = 'l';" | sudo tee /etc/needrestart/conf.d/90-vagrant.conf >/dev/null
+
   echo "Disabling automatic apt updates..."
   sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades || true
   sudo systemctl stop apt-daily.service apt-daily-upgrade.service || true
