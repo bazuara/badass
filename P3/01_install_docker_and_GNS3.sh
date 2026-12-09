@@ -81,8 +81,25 @@ fi
 # ════════════════════════════════════════════════════════════
 
 # ── 9. Add GNS3 PPA ──────────────────────────────────────────
+# Added by hand instead of add-apt-repository: on 24.04 that tool queries the
+# Launchpad API, which sometimes answers 504 and aborts the provisioning.
 info "Adding GNS3 PPA…"
-add-apt-repository -y ppa:gns3/ppa
+GNS3_KEY_FPR="B83AAABFFBD82D21B543C8EA86C22C2EC6A24D7F"   # signing key of ~gns3/ubuntu/ppa
+GNS3_KEYRING="/usr/share/keyrings/gns3-ppa.gpg"
+for attempt in 1 2 3 4 5; do
+  if curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0x${GNS3_KEY_FPR}" \
+       | gpg --batch --yes --dearmor -o "$GNS3_KEYRING"; then
+    break
+  fi
+  warn "Key download failed (attempt $attempt), retrying in 10 s…"
+  sleep 10
+done
+GNS3_KEY_INFO="$(gpg --show-keys --with-colons "$GNS3_KEYRING" 2>/dev/null || true)"
+grep -q "^fpr:.*${GNS3_KEY_FPR}:" <<< "$GNS3_KEY_INFO" \
+  || error "GNS3 PPA key missing or fingerprint mismatch"
+chmod a+r "$GNS3_KEYRING"
+echo "deb [signed-by=${GNS3_KEYRING}] https://ppa.launchpadcontent.net/gns3/ppa/ubuntu ${DISTRO} main" \
+  > /etc/apt/sources.list.d/gns3-ppa.list
 apt-get update -qq
 
 # ── 10. Pre-accept ubridge/wireshark licence prompt ──────────
