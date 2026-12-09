@@ -20,6 +20,13 @@ $prepare = <<-SCRIPT
   sudo sed -i -E 's#https?://([a-z]{2}\\.)?archive\\.ubuntu\\.com#http://es.archive.ubuntu.com#g' \\
     /etc/apt/sources.list.d/*.sources /etc/apt/sources.list 2>/dev/null || true
 
+  # The desktop packages set NetworkManager as the global netplan renderer, but
+  # NetworkManager is only a recommends (not installed): after the reboot eth0 stays
+  # unmanaged and the VM has no network. Keep systemd-networkd, as in the box.
+  echo "Pinning the netplan renderer to systemd-networkd..."
+  printf 'network:\\n  version: 2\\n  renderer: networkd\\n' | sudo tee /etc/netplan/99-vagrant-networkd.yaml >/dev/null
+  sudo chmod 600 /etc/netplan/*.yaml
+
   # needrestart restarts systemd-networkd after installs, which drops Vagrant's SSH
   # session and aborts the provisioning: only list services, the final reboot restarts them
   echo "Setting needrestart to list-only..."
@@ -37,6 +44,13 @@ $desktop = <<-SCRIPT
   echo "Installing minimal Ubuntu Desktop..."
   sudo DEBIAN_FRONTEND=noninteractive apt-get -o DPkg::Lock::Timeout=600 install -y --no-install-recommends \
     ubuntu-desktop-minimal gnome-terminal telnet
+
+  # Fail now, not after the reboot, if the network would come up unmanaged
+  sudo netplan generate
+  if ! ls /run/systemd/network/*.network >/dev/null 2>&1; then
+    echo "ERROR: netplan generates no systemd-networkd config, the VM would boot without network"
+    exit 1
+  fi
 SCRIPT
 
 $reboot = <<-SCRIPT
