@@ -1,0 +1,13 @@
+# Only used to build the images: docker compose build
+# The containers are run by GNS3, not by compose.
+services:
+  router_rcabezas:
+    build:
+      context: .
+      dockerfile: router_rcabezas/Dockerfile
+    image: router_rcabezas:latest
+
+  host_rcabezas:
+    build:
+      context: host_rcabezas
+    image: host_rcabezas:latest
