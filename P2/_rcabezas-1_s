@@ -1,0 +1,31 @@
+#!/bin/sh
+# =============================================================================
+# router_rcabezas-1: VTEP 1, VXLAN VNI 10 in STATIC UNICAST mode
+#   eth0  10.1.1.1/24  -> Switch_rcabezas (underlay, towards router_rcabezas-2 10.1.1.2)
+#   eth1  no IP         -> host_rcabezas-1 (bridged into VNI 10)
+#   br0 = { eth1, vxlan10 }, vxlan10 tunnels to the fixed remote VTEP 10.1.1.2
+#
+# Applied AUTOMATICALLY when the node boots (router_rcabezas/entrypoint.sh).
+# To re-apply from the node shell: sh /p2/_rcabezas-1_s
+# To switch to multicast mode:     sh /p2/_rcabezas-1_g
+# =============================================================================
+
+# Start clean, so the script can be re-run and can replace the multicast mode
+ip link del vxlan10 2>/dev/null || true
+ip link del br0 2>/dev/null || true
+
+# Underlay: the IP the VXLAN packets are sent from
+ip addr replace 10.1.1.1/24 dev eth0
+ip link set eth0 up
+
+# VXLAN 10 over eth0, with the remote VTEP written by hand.
+# dstport 4789 is the IANA port (Linux defaults to the legacy 8472 otherwise).
+ip link add vxlan10 type vxlan id 10 dev eth0 local 10.1.1.1 remote 10.1.1.2 dstport 4789
+
+# br0 joins the host port and the tunnel: one L2 segment across the IP network
+ip link add br0 type bridge
+ip link set vxlan10 master br0
+ip link set eth1 master br0
+ip link set vxlan10 up
+ip link set eth1 up
+ip link set br0 up

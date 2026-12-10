@@ -1,0 +1,32 @@
+#!/bin/sh
+# =============================================================================
+# router_rcabezas-2: VTEP 2, VXLAN VNI 10 in DYNAMIC MULTICAST mode
+#   eth0  10.1.1.2/24  -> Switch_rcabezas (underlay), joins group 239.1.1.1
+#   eth1  no IP         -> host_rcabezas-2 (bridged into VNI 10)
+#   br0 = { eth1, vxlan10 }, BUM traffic goes to the group, no remote written by hand
+#
+# Not applied at boot (static mode is the default). From the node shell:
+#   sh /p2/_rcabezas-2_g
+# Back to static mode: sh /p2/_rcabezas-2_s
+# =============================================================================
+
+# Start clean: replaces the static vxlan10 if it exists
+ip link del vxlan10 2>/dev/null || true
+ip link del br0 2>/dev/null || true
+
+# Underlay
+ip addr replace 10.1.1.2/24 dev eth0
+ip link set eth0 up
+
+# VXLAN 10 over eth0 with a multicast group instead of a remote: every VTEP of the
+# VNI joins 239.1.1.1 (IGMP) and floods ARP / unknown frames to it.
+# Remote VTEPs are learned from the source IP of the packets they send.
+ip link add vxlan10 type vxlan id 10 dev eth0 group 239.1.1.1 dstport 4789 ttl auto
+
+# br0 joins the host port and the tunnel
+ip link add br0 type bridge
+ip link set vxlan10 master br0
+ip link set eth1 master br0
+ip link set vxlan10 up
+ip link set eth1 up
+ip link set br0 up

@@ -4,14 +4,19 @@ Two routers stretch a single L2 segment (VNI 10) over an IP network, first with 
 static unicast tunnel and then with a multicast group. The two hosts end up in the
 same broadcast domain without knowing that an IP network sits between them.
 
+Everything on the routers is automatic: they boot in static mode, and multicast mode is
+one script per router. The only manual step is giving the hosts an IP.
+
 This README also holds the theory we need for the defense of P1 and P2.
 
 ## Contents
 
 - [Topology](#topology)
 - [Addressing plan](#addressing-plan)
-- [Configuration](#configuration)
+- [Files](#files)
+- [Run it](#run-it)
 - [Verification](#verification)
+- [Troubleshooting](#troubleshooting)
 - [Theory](#theory)
 
 ---
@@ -32,11 +37,11 @@ This README also holds the theory we need for the defense of P1 and P2.
 
 | Node                | Image                       | Role                                   |
 |---------------------|-----------------------------|----------------------------------------|
-| `router_rcabezas-1` | `p1-router_rcabezas:latest` | VTEP 1                                 |
-| `router_rcabezas-2` | `p1-router_rcabezas:latest` | VTEP 2                                 |
+| `router_rcabezas-1` | `router_rcabezas:latest`    | VTEP 1                                 |
+| `router_rcabezas-2` | `router_rcabezas:latest`    | VTEP 2                                 |
 | `Switch_rcabezas`   | GNS3 built-in Ethernet switch | Underlay L2 segment between VTEPs    |
-| `host_rcabezas-1`   | `p1-host_rcabezas:latest`   | Tenant host behind VTEP 1              |
-| `host_rcabezas-2`   | `p1-host_rcabezas:latest`   | Tenant host behind VTEP 2              |
+| `host_rcabezas-1`   | `host_rcabezas:latest`      | Tenant host behind VTEP 1              |
+| `host_rcabezas-2`   | `host_rcabezas:latest`      | Tenant host behind VTEP 2              |
 
 | Link                         | Endpoint A                 | Endpoint B               |
 |------------------------------|----------------------------|--------------------------|
@@ -57,12 +62,36 @@ This README also holds the theory we need for the defense of P1 and P2.
 
 The routers have no IP on `eth1` nor on `br0`: they only switch frames for the tenant.
 
-## Configuration
+## Files
 
-The GNS3 export (`P2.gns3project`) stores the topology, not the runtime state.
-After importing it and starting the nodes, apply the commands below.
+| File                         | What it is                                                                  |
+|------------------------------|------------------------------------------------------------------------------|
+| `_rcabezas-1_s`, `_rcabezas-2_s` | Router config, static unicast VXLAN. Applied automatically at boot.     |
+| `_rcabezas-1_g`, `_rcabezas-2_g` | Router config, multicast group VXLAN. Run by hand to switch modes.      |
+| `_rcabezas-1_host`, `_rcabezas-2_host` | The only manual step: the host IP (same in both modes).           |
+| `router_rcabezas/`           | Router image: FRR 8.4.1 (P1 image) + the four router configs + entrypoint.  |
+| `host_rcabezas/`             | Host image: Alpine + BusyBox + iproute2/tcpdump. Interfaces up, no IP.      |
+| `deploy.py`                  | Builds the images and creates/starts the topology through the GNS3 API.    |
+| `test.py`                    | Guided tests, created according to the subject: static mode, then multicast. |
+| `P2.gns3project`             | Portable GNS3 export.                                                        |
+| `captures/p2-static.pcap`, `captures/p2-multicast.pcap` | Captures of host ping on the `router_rcabezas-1` to `Switch_rcabezas` link, one per mode. |
+| `Vagrantfile`, `01_install_docker_and_GNS3.sh` | The VM (Ubuntu 24.04 + Docker + GNS3), same as P3.       |
 
-### Static unicast mode
+`_s` / `_g` / `_host` follow the file names of the subject (`_wil-1_s`, `_wil-1_g`, `_wil-1_host`).
+
+How the automation works: the router image contains the four router files under `/p2/`.
+At boot the entrypoint starts FRR, runs `/p2/_rcabezas-<N>_<MODE>` (`N` from the node name,
+`router_rcabezas-N`, taken from the `NODE` env var that `deploy.py` sets or the hostname;
+`MODE` is `s` unless the node has `MODE=g` in its environment), logs to `/var/log/p2-node.log`
+(last line `exit 0` when every command worked) and leaves a shell on the GNS3 console.
+Each router file deletes any previous `vxlan10`/`br0` first, so running `_g` switches to multicast
+and running `_s` switches back.
+
+### What the files run
+
+The commands below are exactly what the `_rcabezas-N_s` / `_g` / `_host` files run.
+
+#### Static unicast mode
 
 `router_rcabezas-1`:
 
@@ -78,8 +107,9 @@ ip link set br0 up
 ```
 
 `router_rcabezas-2`: same commands swapping `local` and `remote`, and `10.1.1.2/24` on `eth0`.
+Applied at boot; to re-apply from the router shell: `sh /p2/_rcabezas-N_s`.
 
-### Dynamic multicast mode
+#### Dynamic multicast mode
 
 Only the VXLAN interface changes: `remote` becomes `group`.
 
@@ -90,10 +120,10 @@ ip link set vxlan10 master br0
 ip link set vxlan10 up
 ```
 
-Same command on both routers. Each router joins the group on `eth0` (IGMP) and
+Same command on both routers (`sh /p2/_rcabezas-N_g` does it, with the bridge). Each router joins the group on `eth0` (IGMP) and
 sends BUM traffic (broadcast, unknown unicast, multicast) to `239.1.1.1`.
 
-### Hosts
+#### Hosts
 
 ```bash
 # host_rcabezas-1
@@ -102,7 +132,37 @@ ip addr add 30.1.1.1/24 dev eth0
 ip addr add 30.1.1.2/24 dev eth0
 ```
 
+## Run it
+
+```bash
+make p2                      # on the host: VM up (first time 15-30 min)
+# inside the VM, with the GNS3 GUI open:
+cd ~/Documents/P2
+./deploy.py                  # build images, create project P2, start every node
+./deploy.py --force          # recreate from scratch if P2 already exists
+```
+
+Then in GNS3: File > Open project > P2. Routers are already in static mode; paste
+`_rcabezas-N_host` in each host console (or let `./test.py` apply it).
+
+Export for submission: `./deploy.py export` (stops the nodes and writes `P2.gns3project`).
+Docker images are not part of a GNS3 export: after importing elsewhere, run `./deploy.py build`.
+
 ## Verification
+
+`./test.py` runs the checks below in order (after `./deploy.py`), first in static mode and then in
+multicast mode. It waits for Enter where you have to do something in GNS3 (host IPs, switching
+to multicast, starting a capture), and prints PASS / FAIL per check. `./test.py --from 6` resumes
+at a given phase.
+
+1. Router configs applied at boot (static mode)
+2. Underlay: `eth0` addresses, router to router ping
+3. Static VXLAN: `vxlan10` (id 10, dstport 4789, remote), `br0` ports, flood entry
+4. Hosts: IPs, ping across the VXLAN with TTL 64 (same L2), remote MACs in the FDB
+5. Capture, static mode (guided): VXLAN VNI 10 with ICMP inside, all unicast
+6. Switch to multicast: `vxlan10` with group `239.1.1.1`, group joined on `eth0`
+7. Hosts again: ping, remote MACs learned behind the other VTEP
+8. Capture, multicast mode (guided): the ARP request goes to `239.1.1.1`, then unicast ICMP
 
 | Check                          | Command                          | Expected                                                    |
 |--------------------------------|----------------------------------|-------------------------------------------------------------|
@@ -115,12 +175,29 @@ ip addr add 30.1.1.2/24 dev eth0
 | MAC learning after the ping    | `bridge fdb show dev vxlan10`    | remote host MAC `dst 10.1.1.2`                               |
 | Negative test                  | `ip link set vxlan10 down`       | host ping fails                                             |
 
+Reference captures (open with Wireshark, filter `vxlan`): `captures/p2-static.pcap` (all VXLAN
+unicast 10.1.1.1 <-> 10.1.1.2) and `captures/p2-multicast.pcap` (ARP request sent to `239.1.1.1`,
+then unicast). Both carry VNI 10 with the host ARP and ICMP inside.
+
 Capture on a router to switch link in GNS3, filter `udp.port == 4789`:
 
 - Outer frame: `10.1.1.1 -> 10.1.1.2`, UDP 4789, VXLAN header with VNI 10.
 - Inner frame: the original Ethernet frame between hosts, with ICMP inside.
 - Multicast mode: the first ARP request travels to `239.1.1.1`. Once each VTEP
   has learned the other host's MAC, the replies and the ICMP go unicast VTEP to VTEP.
+
+## Troubleshooting
+
+| Symptom                              | Look at                                                              |
+|--------------------------------------|-----------------------------------------------------------------------|
+| Router has no `vxlan10`              | `cat /var/log/p2-node.log`, `echo $NODE`, `ls /p2`                    |
+| Underlay ping fails                  | `ip addr show eth0` on both routers, links to `Switch_rcabezas`      |
+| Wrong VXLAN parameters               | `ip -d link show vxlan10`: `id 10`, `dstport 4789`, `remote` or `group` |
+| Frames do not cross the router       | `bridge link show`: `eth1` and `vxlan10` both with `master br0`      |
+| Hosts cannot ping                    | Host IPs, `bridge fdb show dev vxlan10`: flood entry `00:00:00:00:00:00` and the remote host MAC |
+| Multicast mode: no ARP reply         | `ip maddr show dev eth0` must list `239.1.1.1` on both routers       |
+
+To switch modes by hand from a router shell: `sh /p2/_rcabezas-N_g` or `sh /p2/_rcabezas-N_s`.
 
 ---
 

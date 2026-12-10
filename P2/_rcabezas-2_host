@@ -1,0 +1,7 @@
+# =============================================================================
+# host_rcabezas-2: tenant host behind router_rcabezas-2 (eth0 <-> router_rcabezas-2 eth1)
+#
+# Paste in the host console (same for static and multicast mode):
+# =============================================================================
+
+ip addr add 30.1.1.2/24 dev eth0
