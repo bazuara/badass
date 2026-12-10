@@ -15,7 +15,6 @@ This README also holds the theory we need for the defense of P1 and P2.
 - [Addressing plan](#addressing-plan)
 - [Files](#files)
 - [Run it](#run-it)
-- [Configuration](#configuration)
 - [Verification](#verification)
 - [Troubleshooting](#troubleshooting)
 - [Theory](#theory)
@@ -75,6 +74,7 @@ The routers have no IP on `eth1` nor on `br0`: they only switch frames for the t
 | `deploy.py`                  | Builds the images and creates/starts the topology through the GNS3 API.    |
 | `test.py`                    | Guided tests, created according to the subject: static mode, then multicast. |
 | `P2.gns3project`             | Portable GNS3 export.                                                        |
+| `captures/p2-static.pcap`, `captures/p2-multicast.pcap` | Captures of host ping on the `router_rcabezas-1` to `Switch_rcabezas` link, one per mode. |
 | `Vagrantfile`, `01_install_docker_and_GNS3.sh` | The VM (Ubuntu 24.04 + Docker + GNS3), same as P3.       |
 
 `_s` / `_g` / `_host` follow the file names of the subject (`_wil-1_s`, `_wil-1_g`, `_wil-1_host`).
@@ -87,27 +87,11 @@ At boot the entrypoint starts FRR, runs `/p2/_rcabezas-<N>_<MODE>` (`N` from the
 Each router file deletes any previous `vxlan10`/`br0` first, so running `_g` switches to multicast
 and running `_s` switches back.
 
-## Run it
-
-```bash
-make p2                      # on the host: VM up (first time 15-30 min)
-# inside the VM, with the GNS3 GUI open:
-cd ~/Documents/P2
-./deploy.py                  # build images, create project P2, start every node
-./deploy.py --force          # recreate from scratch if P2 already exists
-```
-
-Then in GNS3: File > Open project > P2. Routers are already in static mode; paste
-`_rcabezas-N_host` in each host console (or let `./test.py` apply it).
-
-Export for submission: `./deploy.py export` (stops the nodes and writes `P2.gns3project`).
-Docker images are not part of a GNS3 export: after importing elsewhere, run `./deploy.py build`.
-
-## Configuration
+### What the files run
 
 The commands below are exactly what the `_rcabezas-N_s` / `_g` / `_host` files run.
 
-### Static unicast mode
+#### Static unicast mode
 
 `router_rcabezas-1`:
 
@@ -125,7 +109,7 @@ ip link set br0 up
 `router_rcabezas-2`: same commands swapping `local` and `remote`, and `10.1.1.2/24` on `eth0`.
 Applied at boot; to re-apply from the router shell: `sh /p2/_rcabezas-N_s`.
 
-### Dynamic multicast mode
+#### Dynamic multicast mode
 
 Only the VXLAN interface changes: `remote` becomes `group`.
 
@@ -139,7 +123,7 @@ ip link set vxlan10 up
 Same command on both routers (`sh /p2/_rcabezas-N_g` does it, with the bridge). Each router joins the group on `eth0` (IGMP) and
 sends BUM traffic (broadcast, unknown unicast, multicast) to `239.1.1.1`.
 
-### Hosts
+#### Hosts
 
 ```bash
 # host_rcabezas-1
@@ -147,6 +131,22 @@ ip addr add 30.1.1.1/24 dev eth0
 # host_rcabezas-2
 ip addr add 30.1.1.2/24 dev eth0
 ```
+
+## Run it
+
+```bash
+make p2                      # on the host: VM up (first time 15-30 min)
+# inside the VM, with the GNS3 GUI open:
+cd ~/Documents/P2
+./deploy.py                  # build images, create project P2, start every node
+./deploy.py --force          # recreate from scratch if P2 already exists
+```
+
+Then in GNS3: File > Open project > P2. Routers are already in static mode; paste
+`_rcabezas-N_host` in each host console (or let `./test.py` apply it).
+
+Export for submission: `./deploy.py export` (stops the nodes and writes `P2.gns3project`).
+Docker images are not part of a GNS3 export: after importing elsewhere, run `./deploy.py build`.
 
 ## Verification
 
@@ -175,6 +175,10 @@ at a given phase.
 | MAC learning after the ping    | `bridge fdb show dev vxlan10`    | remote host MAC `dst 10.1.1.2`                               |
 | Negative test                  | `ip link set vxlan10 down`       | host ping fails                                             |
 
+Reference captures (open with Wireshark, filter `vxlan`): `captures/p2-static.pcap` (all VXLAN
+unicast 10.1.1.1 <-> 10.1.1.2) and `captures/p2-multicast.pcap` (ARP request sent to `239.1.1.1`,
+then unicast). Both carry VNI 10 with the host ARP and ICMP inside.
+
 Capture on a router to switch link in GNS3, filter `udp.port == 4789`:
 
 - Outer frame: `10.1.1.1 -> 10.1.1.2`, UDP 4789, VXLAN header with VNI 10.
@@ -188,7 +192,9 @@ Capture on a router to switch link in GNS3, filter `udp.port == 4789`:
 |--------------------------------------|-----------------------------------------------------------------------|
 | Router has no `vxlan10`              | `cat /var/log/p2-node.log`, `echo $NODE`, `ls /p2`                    |
 | Underlay ping fails                  | `ip addr show eth0` on both routers, links to `Switch_rcabezas`      |
-| Hosts cannot ping                    | Host IPs, `bridge link show`, `bridge fdb show dev vxlan10`          |
+| Wrong VXLAN parameters               | `ip -d link show vxlan10`: `id 10`, `dstport 4789`, `remote` or `group` |
+| Frames do not cross the router       | `bridge link show`: `eth1` and `vxlan10` both with `master br0`      |
+| Hosts cannot ping                    | Host IPs, `bridge fdb show dev vxlan10`: flood entry `00:00:00:00:00:00` and the remote host MAC |
 | Multicast mode: no ARP reply         | `ip maddr show dev eth0` must list `239.1.1.1` on both routers       |
 
 To switch modes by hand from a router shell: `sh /p2/_rcabezas-N_g` or `sh /p2/_rcabezas-N_s`.
