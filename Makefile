@@ -5,8 +5,8 @@
 
 .PHONY: all check vm provision ssh halt status destroy
 
-# ── Default target: check prerequisites ─────────────────────
-all: check
+# ── Default target: check prerequisites and bring the VM up ──
+all: vm
 
 check:
 	@echo "Checking prerequisites..."
