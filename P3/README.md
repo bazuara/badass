@@ -61,7 +61,7 @@ AS 1 (iBGP only), OSPF area 0, VNI 10, VXLAN UDP port 4789.
 | `deploy.py`              | Builds the images and creates/starts the topology through the GNS3 API.   |
 | `test.py`                | Guided tests, created according to the subject: tells you which nodes to start, checks each phase. |
 | `P3.gns3project`         | Portable GNS3 export.                                                       |
-| `Vagrantfile`, `01_install_docker_and_GNS3.sh` | The VM (Ubuntu 24.04 + Docker + GNS3).                 |
+| `../Vagrantfile`, `../01_install_docker_and_GNS3.sh` | The lab VM shared by P1, P2 and P3 (Ubuntu 24.04 + Docker + GNS3). |
 
 How the automation works: the router image contains the four `_bazuara-N` files under `/p3/`.
 At boot the entrypoint starts FRR, waits for the daemons, runs `/p3/<node name>`
@@ -72,9 +72,9 @@ a shell on the GNS3 console. Each node file writes `/etc/frr/frr.conf`, loads it
 ## Run it
 
 ```bash
-make p3                      # on the host: VM up (first time 15-30 min)
+make vm                      # on the host, from the repo root: lab VM up (first time 15-30 min)
 # inside the VM, with the GNS3 GUI open:
-cd ~/Documents/P3
+cd ~/badass/P3
 ./deploy.py                  # build images, create project P3, start the routers
 ./deploy.py --force          # recreate from scratch if P3 already exists
 ```

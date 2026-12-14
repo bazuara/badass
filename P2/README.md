@@ -75,7 +75,7 @@ The routers have no IP on `eth1` nor on `br0`: they only switch frames for the t
 | `test.py`                    | Guided tests, created according to the subject: static mode, then multicast. |
 | `P2.gns3project`             | Portable GNS3 export.                                                        |
 | `captures/p2-static.pcap`, `captures/p2-multicast.pcap` | Captures of host ping on the `router_rcabezas-1` to `Switch_rcabezas` link, one per mode. |
-| `Vagrantfile`, `01_install_docker_and_GNS3.sh` | The VM (Ubuntu 24.04 + Docker + GNS3), same as P3.       |
+| `../Vagrantfile`, `../01_install_docker_and_GNS3.sh` | The lab VM shared by P1, P2 and P3 (Ubuntu 24.04 + Docker + GNS3). |
 
 `_s` / `_g` / `_host` follow the file names of the subject (`_wil-1_s`, `_wil-1_g`, `_wil-1_host`).
 
@@ -135,9 +135,9 @@ ip addr add 30.1.1.2/24 dev eth0
 ## Run it
 
 ```bash
-make p2                      # on the host: VM up (first time 15-30 min)
+make vm                      # on the host, from the repo root: lab VM up (first time 15-30 min)
 # inside the VM, with the GNS3 GUI open:
-cd ~/Documents/P2
+cd ~/badass/P2
 ./deploy.py                  # build images, create project P2, start every node
 ./deploy.py --force          # recreate from scratch if P2 already exists
 ```

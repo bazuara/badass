@@ -1,11 +1,12 @@
 # ============================================================
-# Makefile - Vagrant environment manager
+# Makefile - lab VM for P1, P2 and P3 (one Vagrant VM)
+# The whole repo is mounted in the VM at /home/vagrant/badass
 # ============================================================
 
-.PHONY: all check p1
+.PHONY: all check vm provision ssh halt status destroy
 
-# ── Default target: check prerequisites ─────────────────────
-all: check
+# ── Default target: check prerequisites and bring the VM up ──
+all: vm
 
 check:
 	@echo "Checking prerequisites..."
@@ -17,29 +18,27 @@ check:
 		|| { echo "  ❌  VirtualBox not found. Install it first."; exit 1; }
 	@echo "All prerequisites OK."
 
-# ── p1: bring up the VM in the p1 folder ────────────────────
-p1: check
-	@echo "Starting p1..."
-	@cd P1 && vagrant up
+# ── vm: create and provision the VM (Docker + GNS3), or boot it ──
+vm: check
+	@echo "Starting the lab VM (first time: 15-30 min)..."
+	@vagrant up
 
-# ── p2: bring up the VM in the p2 folder ────────────────────
-p2: check
-	@echo "Starting p2..."
-	@cd P2 && vagrant up
+# ── provision: re-run the provisioning on the running VM ────
+provision:
+	@vagrant provision
 
-# ── p3: bring up the VM in the p3 folder ────────────────────
-p3: check
-	@echo "Starting p3..."
-	@cd P3 && vagrant up
+# ── ssh: shell in the VM ─────────────────────────────────────
+ssh:
+	@vagrant ssh
 
-# ── destroy: tear down all VMs ───────────────────────────────
+# ── halt: power off the VM (keeps it) ────────────────────────
+halt:
+	@vagrant halt
+
+# ── status: VM state ─────────────────────────────────────────
+status:
+	@vagrant status
+
+# ── destroy: delete the VM ───────────────────────────────────
 destroy:
-	@for dir in P1 P2 P3; do \
-		if [ -d "$$dir" ] && [ -f "$$dir/Vagrantfile" ]; then \
-			echo "Destroying $$dir..."; \
-			cd $$dir && vagrant destroy -f && cd ..; \
-		else \
-			echo "  ⚠️  $$dir not found or has no Vagrantfile, skipping."; \
-		fi \
-	done
-	@echo "All VMs destroyed."
+	@vagrant destroy -f

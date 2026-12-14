@@ -63,17 +63,17 @@ ENV['VAGRANT_DEFAULT_PROVIDER'] = 'virtualbox'
 Vagrant.configure("2") do |config|
   # Ubuntu 24.04: the GNS3 PPA builds gns3-gui against PyQt6, which 22.04 does not ship
   config.vm.box = "bento/ubuntu-24.04"
-  config.vm.hostname = "ubuntu2404-desktop-p3"
+  config.vm.hostname = "badass"
 
   # ── Shared folders ────────────────────────────────────────
   # Syntax: config.vm.synced_folder "HOST_PATH", "GUEST_PATH"
-  config.vm.synced_folder ".", "/home/vagrant/Documents/P3"
+  config.vm.synced_folder ".", "/home/vagrant/badass"
 
   config.vm.provider "virtualbox" do |vb|
     vb.memory = "8192"
     vb.cpus = 4
     vb.gui = true
-    vb.name = "Ubuntu_24.04_Desktop_P3"
+    vb.name = "badass_Ubuntu_24.04"
     vb.customize ["modifyvm", :id, "--graphicscontroller", "vmsvga"]
     vb.customize ["modifyvm", :id, "--natdnshostresolver1", "on"]
   end
